@@ -1,0 +1,128 @@
+name: Activación programada Azure - 7 diciembre 2026
+on:
+  schedule:
+    # UTC: 14:30 Lima. Second invocation retries if the first was dropped/failed.
+    - cron: '30,45 19 7 12 *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Validar sin crear servicios, o activar dentro de la ventana autorizada
+        type: choice
+        options: [validate, activate]
+        default: validate
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: azure-ha-activation
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    outputs:
+      eligible: ${{ steps.date.outputs.eligible }}
+      mode: ${{ steps.mode.outputs.mode }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: mode
+        env:
+          MODE: ${{ github.event_name == 'schedule' && 'activate' || inputs.mode }}
+        run: echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+      - id: date
+        env:
+          MODE: ${{ steps.mode.outputs.mode }}
+        run: python3 scripts/scheduled_activation.py --guard-only --mode "$MODE"
+
+  prepare-and-deploy:
+    needs: guard
+    if: needs.guard.outputs.eligible == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      MODE: ${{ needs.guard.outputs.mode }}
+      RESOURCE_GROUP: rg-cloudshop-ha
+      AZURE_BOOTSTRAP_PRINCIPAL_ID: ${{ vars.AZURE_BOOTSTRAP_PRINCIPAL_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Verificar aplicación y límites de automatización
+        run: |
+          bash ./mvnw -B -Ddebug=false verify
+          python3 -m unittest discover -s scripts/tests -v
+      - name: Construir contenedor completo
+        run: docker build -t cloudshop:scheduled .
+      - name: Escanear imagen antes de crear recursos
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: cloudshop:scheduled
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_BOOTSTRAP_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Recuperar credenciales sin escribirlas en logs
+        env:
+          ACCESS_JSON: ${{ secrets.AZURE_HA_ACCESS }}
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, json
+          data = os.environ['ACCESS_JSON']
+          assert json.loads(data).get('databaseAdminPassword'), 'Faltan credenciales'
+          path = pathlib.Path('.azure/cloudshop-ha/access.json')
+          path.parent.mkdir(parents=True, exist_ok=True)
+          path.write_text(data, encoding='utf-8')
+          path.chmod(0o600)
+          PY
+      - name: Validar o crear infraestructura según la fecha
+        id: infrastructure
+        run: python3 scripts/scheduled_activation.py --mode "$MODE"
+      - name: Publicar imagen en ACR
+        if: env.MODE == 'activate' && steps.infrastructure.outputs.alreadyReady != 'true'
+        run: |
+          set -euo pipefail
+          ACR_NAME=$(python3 -c "import json; print(json.load(open('.azure/cloudshop-ha/foundation.json'))['registryName'])")
+          ACR_SERVER=$(python3 -c "import json; print(json.load(open('.azure/cloudshop-ha/foundation.json'))['registryServer'])")
+          az acr login --name "$ACR_NAME"
+          docker tag cloudshop:scheduled "$ACR_SERVER/cloudshop:$GITHUB_SHA"
+          docker push "$ACR_SERVER/cloudshop:$GITHUB_SHA"
+      - name: Migrar, publicar y verificar
+        if: env.MODE == 'activate' && steps.infrastructure.outputs.alreadyReady != 'true'
+        run: |
+          python3 scripts/rollout_azure_ha.py --resource-group "$RESOURCE_GROUP" --image-tag "$GITHUB_SHA"
+          python3 scripts/verify_azure_ha.py --resource-group "$RESOURCE_GROUP"
+      - name: Publicar estado y enlace en el resumen de Actions
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as out:
+              out.write('Ventana autorizada: lunes 7/12/2026, 14:30–20:30 (Perú).\n\n')
+              out.write('Modo de esta ejecución: ' + os.environ['MODE'] + '\n\n')
+              path = pathlib.Path('target/azure-ha-deployment-report.json')
+              if path.exists():
+                  data = json.loads(path.read_text())
+                  out.write('Tienda HA: ' + data['url'] + '/shop/\n\n')
+                  out.write('Retirada UTC: ' + data['expiresAt'] + '\n')
+              else:
+                  out.write('Esta ejecución no ha confirmado un nuevo despliegue. Consulta los pasos y su resultado.\n')
+          PY
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: azure-scheduled-evidence
+          path: |
+            target/azure-ha-deployment-report.json
+            target/azure-ha-runtime-evidence.json
+          if-no-files-found: ignore
+          retention-days: 14

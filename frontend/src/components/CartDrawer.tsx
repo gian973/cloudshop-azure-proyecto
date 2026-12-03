@@ -1,0 +1,12 @@
+import { ShoppingBag, Trash2, ShieldCheck, Package } from 'lucide-react'
+import { useShop } from '../store'
+import { money, productImage } from '../api'
+import { Empty, Modal, Quantity } from './ui'
+
+export function CartDrawer() {
+  const shop = useShop()
+  const count = shop.cart.items.reduce((total, item) => total + item.quantity, 0)
+  return <Modal title={`Tu carrito (${count})`} drawer onClose={() => shop.setCartOpen(false)}>
+    {!shop.cart.items.length ? <Empty title="Hay espacio para algo bueno" description="Explora el catálogo y encuentra tu próxima elección."><button className="button primary" onClick={() => shop.setCartOpen(false)}>Seguir explorando</button></Empty> : <><div className="cart-intro"><Package size={20} /><p>Buena elección. Puedes ajustar las cantidades antes de continuar.</p></div><div className="cart-items">{shop.cart.items.map(item => <article className="cart-item" key={item.id}><a href={`#product/${item.productId}`} onClick={() => shop.setCartOpen(false)}><img src={productImage(item)} alt={item.productName} width="96" height="96" /></a><div><a href={`#product/${item.productId}`} onClick={() => shop.setCartOpen(false)}><h3>{item.productName}</h3></a><strong>{money(item.unitPrice)}</strong><div className="cart-item-actions"><Quantity value={item.quantity} max={100} onChange={quantity => void shop.updateItem(item.id, quantity)} disabled={shop.busy} /><button className="icon-button" aria-label={`Eliminar ${item.productName}`} disabled={shop.busy} onClick={() => void shop.removeItem(item.id)}><Trash2 size={18} /></button></div></div></article>)}</div><div className="cart-summary"><p><span>Subtotal de productos</span><strong>{money(shop.cart.total)}</strong></p><p className="muted"><span>Tipo de compra</span><span>Demostración</span></p><div className="summary-total"><span>Total de productos</span><strong>{money(shop.cart.total)}</strong></div><p className="muted small">Los cupones se validan al crear el pedido. Pago simulado, sin cobros reales.</p><a className={`button primary w-full ${shop.busy ? 'disabled-link' : ''}`} href="#checkout" onClick={event => { if (shop.busy) event.preventDefault(); else shop.setCartOpen(false) }}><ShoppingBag size={19} />Continuar con mi compra</a><button className="text-button continue-shopping" onClick={() => shop.setCartOpen(false)}>Seguir explorando</button><p className="secure-note"><ShieldCheck size={15} /> Revisa tu pedido antes de confirmar.</p></div></>}
+  </Modal>
+}

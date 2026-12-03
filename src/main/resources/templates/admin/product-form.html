@@ -1,0 +1,9 @@
+﻿<!doctype html><html lang="es" xmlns:th="http://www.thymeleaf.org"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Producto · Admin</title><link rel="stylesheet" th:href="@{/css/admin.css}"></head><body class="admin-layout"><nav th:replace="~{admin/shell :: nav}"></nav><main id="admin-content" tabindex="-1" class="admin-main narrow">
+<p class="eyebrow">Catálogo</p><h1 th:text="${item.id == null ? 'Nuevo producto' : 'Editar producto'}">Producto</h1><p><a th:href="@{/admin/products}">← Volver a productos</a></p>
+<form class="stack admin-form" method="post" th:action="${item.id == null} ? @{/admin/products} : @{/admin/products/{id}(id=${item.id})}"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+<label>Categoría<select name="categoryId" required><option value="">Elige una categoría activa</option><option th:each="category : ${categories}" th:value="${category.id}" th:text="${category.name}" th:selected="${item.category != null and item.category.id == category.id}">Categoría</option></select></label>
+<label>Nombre<input name="name" required maxlength="150" th:value="${item.name}"></label><label>SKU<input name="sku" required maxlength="50" th:value="${item.sku}"></label><label>Descripción<textarea name="description" rows="4" th:text="${item.description}"></textarea></label>
+<label>Precio (S/)<input type="number" name="price" required min="0.01" step="0.01" th:value="${item.price}"></label><label th:if="${item.id == null}">Stock inicial<input type="number" name="stock" required min="0" step="1" value="0"></label><p th:if="${item.id != null}">Stock actual: <strong th:text="${item.stock}">0</strong>. Ajústalo desde la lista.</p>
+<label>URL de imagen<input type="url" name="imageUrl" maxlength="500" th:value="${item.imageUrl}"></label><button type="submit">Guardar producto</button></form>
+</main></body></html>
+

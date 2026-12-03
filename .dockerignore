@@ -1,0 +1,14 @@
+target
+frontend/node_modules
+frontend/dist
+frontend/test-results
+frontend/playwright-report
+frontend/*.tsbuildinfo
+.git
+.github
+.vscode
+.env
+.env.*
+.azure
+infra
+README.md

@@ -1,0 +1,65 @@
+name: Despliegue manual a ECS
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: aws-demo-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: aws-demo
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Verificar antes de desplegar
+        run: |
+          bash ./mvnw -B verify
+          python3 -m unittest discover -s scripts/tests -v
+      - uses: aws-actions/configure-aws-credentials@v6.3.0
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Publicar imagen identificada por commit
+        shell: bash
+        env:
+          ECR_REPOSITORY_URL: ${{ vars.ECR_REPOSITORY_URL }}
+        run: |
+          set -euo pipefail
+          REGISTRY="${ECR_REPOSITORY_URL%%/*}"
+          REPO="${ECR_REPOSITORY_URL#*/}"
+          IMAGE_URI="${ECR_REPOSITORY_URL}:${GITHUB_SHA}"
+          if ! aws ecr describe-images --repository-name "$REPO" --image-ids "imageTag=${GITHUB_SHA}" >/dev/null 2>&1; then
+            aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
+            docker build -t "$IMAGE_URI" .
+            docker push "$IMAGE_URI"
+          fi
+          echo "IMAGE_URI=$IMAGE_URI" >> "$GITHUB_ENV"
+      - name: Migrar y desplegar con verificacion y rollback
+        shell: bash
+        env:
+          ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
+          ECS_SERVICE: ${{ vars.ECS_SERVICE }}
+          ECS_TASK_FAMILY: ${{ vars.ECS_TASK_FAMILY }}
+        run: |
+          set -euo pipefail
+          python3 scripts/deploy_ecs.py --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" \
+            --migration-task "${ECS_TASK_FAMILY}-migrate" --image "$IMAGE_URI"
+      - name: Conservar resultado del despliegue
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: deployment-report
+          path: deployment-report.json
+          if-no-files-found: ignore

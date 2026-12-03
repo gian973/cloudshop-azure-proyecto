@@ -1,0 +1,27 @@
+import { test, expect } from '@playwright/test'
+
+test('registro explica los requisitos, muestra errores por campo y crea la cuenta', async ({ page }) => {
+  await page.goto('/shop/#catalog')
+  await page.locator('#catalog .product-card .button.primary:not(:disabled)').first().click()
+  await page.getByRole('button', { name: 'Crea tu cuenta', exact: true }).click()
+  await expect(page.locator('#password-help')).toContainText('10 y 72 caracteres')
+  await page.getByLabel('Nombre completo').fill('Prueba de registro')
+  await page.getByLabel('Correo electrónico').fill(`registro-${Date.now()}@example.com`)
+  const password = page.getByLabel('Contraseña', { exact: true })
+  await password.fill('Abc123!x')
+  expect(await password.evaluate((input: HTMLInputElement) => input.validity.tooShort)).toBe(true)
+  await password.fill('abcdefghij')
+  await page.getByRole('button', { name: 'Crear mi cuenta', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('mayúscula, minúscula, número y símbolo')
+  await password.fill('Registro-QA-2026!')
+  await page.route('**/api/register', route => route.fulfill({ status: 400, contentType: 'application/json',
+    body: JSON.stringify({ message: 'La solicitud contiene campos inválidos', fieldErrors: { email: 'Revisa el correo electrónico' } }) }))
+  await page.getByRole('button', { name: 'Crear mi cuenta', exact: true }).click()
+  await expect(page.getByRole('alert')).toHaveText('Correo electrónico: Revisa el correo electrónico')
+  await page.unroute('**/api/register')
+  await page.getByRole('button', { name: 'Crear mi cuenta', exact: true }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  const me = await page.request.get('/api/me')
+  expect(me.ok()).toBe(true)
+  expect(await me.text()).toContain('Prueba de registro')
+})

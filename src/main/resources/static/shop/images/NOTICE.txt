@@ -1,0 +1,9 @@
+CloudShop demo illustrations
+
+The SVG files in this directory are local illustrative placeholders, not product
+photographs or representations of manufacturer specifications. They contain no
+assets copied from the retail reference. Banners use these same illustrations.
+No third-party retail logos, images or marketing copy have been added.
+
+Typography: Barlow by Jeremy Tribby, distributed under the SIL Open Font License.
+See ../fonts/OFL-Barlow.txt. Inter is supplied by the existing @fontsource-variable/inter package.

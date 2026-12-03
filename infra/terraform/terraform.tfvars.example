@@ -1,0 +1,16 @@
+aws_region        = "us-east-1"
+project           = "cloudshop"
+environment       = "demo"
+profile           = "economico"
+domain_name       = "tienda.ejemplo.com"
+route53_zone_id   = "Z123456789EXAMPLE"
+github_repository = "tu-usuario/tu-repositorio"
+github_branch     = "main"
+github_environment = "aws-demo"
+# Para repositorios con subjects OIDC inmutables, configura el subject exacto:
+# github_oidc_subject = "repo:OWNER@OWNER_ID/REPO@REPO_ID:environment:aws-demo"
+demo_payment_enabled = false
+seed_demo_catalog = false
+admin_email       = "admin@tu-dominio.com"
+image_uri         = "123456789012.dkr.ecr.us-east-1.amazonaws.com/cloudshop-demo:SHA_DEL_COMMIT"
+start_service     = false

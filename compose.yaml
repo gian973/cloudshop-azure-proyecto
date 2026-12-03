@@ -1,0 +1,54 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: cloudshop_demo
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?define MYSQL_ROOT_PASSWORD}
+      MYSQL_USER: cloudshop_app
+      MYSQL_PASSWORD: ${DB_PASSWORD:?define DB_PASSWORD}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./docker/mysql-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+  migrate:
+    build: .
+    image: cloudshop:local
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/cloudshop_demo?serverTimezone=UTC
+      DB_USERNAME: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:?define MYSQL_ROOT_PASSWORD}
+      APP_MIGRATION_ONLY: "true"
+      SPRING_MAIN_WEB_APPLICATION_TYPE: none
+      DEMO_FLYWAY_LOCATION: ",classpath:db/demo"
+    depends_on:
+      mysql:
+        condition: service_healthy
+  app:
+    build: .
+    image: cloudshop:local
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/cloudshop_demo?serverTimezone=UTC
+      DB_USERNAME: cloudshop_app
+      DB_PASSWORD: ${DB_PASSWORD:?define DB_PASSWORD}
+      FLYWAY_ENABLED: "false"
+      DEMO_PAYMENT_ENABLED: "true"
+      THYMELEAF_CACHE: "false"
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    ports:
+      - "8080:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/actuator/health/readiness"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 12
+volumes:
+  mysql_data:
