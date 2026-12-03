@@ -20,6 +20,13 @@ def foundation(expired=False):
 
 
 class AzureDeploymentSafetyTests(unittest.TestCase):
+    def test_mysql_admin_password_requires_three_character_categories(self):
+        access = {'databaseAdminPassword': 'abcdef0123456789' * 3, 'databaseAppPassword': 'a1' * 24}
+        with self.assertRaisesRegex(RuntimeError, 'política de Azure'):
+            deploy_azure_ha.validate_access(access)
+        access['databaseAdminPassword'] = 'Valid-OnlyForTests-123!'
+        deploy_azure_ha.validate_access(access)
+
     config = {'startUtc': '2026-12-07T19:30:00Z', 'latestStartUtc': '2026-12-07T21:00:00Z',
               'expiresAt': '2026-12-08T01:30:00Z'}
 

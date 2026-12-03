@@ -228,11 +228,16 @@ temporal, con una base nueva y un catálogo de demostración. Los usuarios y ped
 de la tienda gratuita no se migran automáticamente.
 
 **Estado observado:** las plantillas Bicep compilan sin advertencias; pasan
-21 pruebas Java y 19 pruebas de automatización Python. La creación de recursos de
-pago fue rechazada en la autorización de ejecución: esta variante **no está
-desplegada**, el contenedor no fue construido y el workflow no está conectado a un
-repositorio. No se han probado todavía cuotas, permisos de ejecución ni failover
-en Azure. La tienda F1 ya publicada sigue siendo el entorno disponible.
+21 pruebas Java y 20 pruebas de automatización Python. El repositorio privado
+[cloudshop-azure-proyecto](https://github.com/gian973/cloudshop-azure-proyecto)
+está conectado y el workflow de activación está activo. GitHub construyó el
+contenedor y pasó el escaneo de vulnerabilidades críticas, la autenticación OIDC
+y la validación ARM. La [validación previa](https://github.com/gian973/cloudshop-azure-proyecto/actions/runs/47034620710)
+registra esos pasos; el validador de contraseñas MySQL añadido después también
+pasó las pruebas locales. Esta variante **todavía no
+está desplegada**: su activación está programada para el 7 de diciembre. No se han
+probado todavía la capacidad de aprovisionamiento ni el failover real en Azure.
+La tienda F1 ya publicada sigue siendo el entorno disponible.
 
 ```mermaid
 flowchart LR
@@ -343,6 +348,10 @@ Key Vault y retirada. Solo confía en la rama `main` del repositorio indicado;
 no tiene acceso a `rg-cloudshop-demo`. Retira esa identidad y su federación al
 terminar el proyecto.
 
+La federación utiliza el `sub_claim_prefix` consultado en la API de GitHub,
+incluidos los identificadores inmutables de propietario y repositorio. Así coincide
+con el formato OIDC de los repositorios nuevos, sin depender solamente del nombre.
+
 El workflow `.github/workflows/azure-activation.yml` se ejecuta en GitHub, sin
 necesitar que este ordenador permanezca encendido. Su modo `validate` ejecuta
 pruebas, construye y escanea Docker y valida ARM **sin crear los servicios de
@@ -363,7 +372,8 @@ capacidad de Azure, que una validación no puede garantizar por adelantado.
 python scripts/setup_azure_activation.py
 ```
 
-La programación solo queda registrada si ese comando termina correctamente y
+La programación quedó registrada; para comprobarla o repetir la configuración,
+ese comando debe terminar correctamente y
 `gh workflow view azure-activation.yml --repo gian973/cloudshop-azure-proyecto`
 confirma el workflow activo en GitHub. Su comprobante local se escribe en
 `.azure/cloudshop-ha/schedule.json`. Para cancelar antes del lunes:

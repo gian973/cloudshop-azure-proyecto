@@ -4,6 +4,7 @@ import base64
 from datetime import datetime, timedelta, timezone
 import json
 import os
+import re
 from pathlib import Path
 import secrets
 import shutil
@@ -35,6 +36,15 @@ def az(cli, *args):
 def save(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
+
+
+def validate_access(access):
+    password = access['databaseAdminPassword']
+    categories = sum(bool(re.search(pattern, password)) for pattern in (r'[a-z]', r'[A-Z]', r'[0-9]', r'[^A-Za-z0-9]'))
+    if not 8 <= len(password) <= 128 or categories < 3:
+        raise RuntimeError('La contraseña de administración MySQL no cumple la política de Azure; no se despliega.')
+    if not re.fullmatch(r'[A-Za-z0-9]{24,128}', access['databaseAppPassword']):
+        raise RuntimeError('La contraseña SQL de aplicación no cumple el contrato del migrador.')
 
 
 def main():
@@ -72,8 +82,9 @@ def main():
         access = json.loads(access_path.read_text(encoding='utf-8'))
     else:
         access = {'adminEmail': 'admin@cloudshop.local', 'adminPassword': secrets.token_urlsafe(28) + 'Aa1!',
-                  'databaseAdminPassword': secrets.token_hex(24), 'databaseAppPassword': secrets.token_hex(24)}
+                  'databaseAdminPassword': secrets.token_urlsafe(36) + 'Aa1!', 'databaseAppPassword': secrets.token_hex(24)}
         save(access_path, access)
+    validate_access(access)
     SENSITIVE.extend([access[k] for k in access if k.endswith('Password')])
     expiry = end.astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     parameters = {
