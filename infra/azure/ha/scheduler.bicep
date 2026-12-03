@@ -1,6 +1,7 @@
 targetScope = 'resourceGroup'
 
 param githubRepository string
+param githubSubjectPrefix string = 'repo:${githubRepository}'
 param location string = resourceGroup().location
 
 // No compute is provisioned here. The identity is separate from the expiring RG.
@@ -14,7 +15,7 @@ resource federation 'Microsoft.ManagedIdentity/userAssignedIdentities/federatedI
   name: 'github-main'
   properties: {
     issuer: 'https://token.actions.githubusercontent.com'
-    subject: 'repo:${githubRepository}:ref:refs/heads/main'
+    subject: '${githubSubjectPrefix}:ref:refs/heads/main'
     audiences: ['api://AzureADTokenExchange']
   }
 }

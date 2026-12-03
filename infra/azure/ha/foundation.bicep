@@ -12,6 +12,7 @@ param databaseAppPassword string
 param adminPassword string
 param expiresAt string
 param githubRepository string = 'gian973/cloudshop-azure-proyecto'
+param githubSubjectPrefix string = 'repo:${githubRepository}'
 param provisionerObjectId string = ''
 @minValue(1)
 @maxValue(20)
@@ -103,7 +104,7 @@ resource federation 'Microsoft.ManagedIdentity/userAssignedIdentities/federatedI
   name: 'github-azure-ha'
   properties: {
     issuer: 'https://token.actions.githubusercontent.com'
-    subject: 'repo:${githubRepository}:environment:azure-ha'
+    subject: '${githubSubjectPrefix}:environment:azure-ha'
     audiences: ['api://AzureADTokenExchange']
   }
 }

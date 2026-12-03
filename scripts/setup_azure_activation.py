@@ -78,6 +78,8 @@ def main():
         command(gh, 'repo', 'create', repo, '--private', '--description', 'CloudShop: proyecto académico Azure, IaC y HA temporal')
     elif not json.loads(existing.stdout)['isPrivate']:
         raise RuntimeError('El repositorio debe ser privado; no se cambia su visibilidad automáticamente.')
+    oidc = json.loads(command(gh, 'api', f'repos/{repo}/actions/oidc/customization/sub').stdout)
+    subject_prefix = oidc.get('sub_claim_prefix', 'repo:' + repo)
     remotes = command('git', 'remote').stdout.splitlines()
     expected_remote = 'https://github.com/' + repo + '.git'
     if 'origin' not in remotes:
@@ -96,14 +98,19 @@ def main():
            '--tags', 'project=cloudshop', 'purpose=' + purpose)
     identity_deployment = az(cli, 'deployment', 'group', 'create', '--name', 'activation-identity',
                              '--resource-group', config['schedulerResourceGroup'], '--template-file',
-                             ROOT / 'infra/azure/ha/scheduler.bicep', '--parameters', 'githubRepository=' + repo)
+                             ROOT / 'infra/azure/ha/scheduler.bicep', '--parameters', 'githubRepository=' + repo,
+                             'githubSubjectPrefix=' + subject_prefix)
     identity = {key: value['value'] for key, value in identity_deployment['properties']['outputs'].items()}
     scope = f'/subscriptions/{identity["subscriptionId"]}/resourceGroups/{config["resourceGroup"]}'
-    az(cli, 'role', 'assignment', 'create', '--assignee-object-id', identity['principalId'],
-       '--assignee-principal-type', 'ServicePrincipal', '--role', 'Owner', '--scope', scope)
+    assignments = az(cli, 'role', 'assignment', 'list', '--scope', scope)
+    if not any(item.get('principalId') == identity['principalId'] and
+               item.get('roleDefinitionId', '').endswith('/8e3af657-a8ff-443c-a75c-2fe8c4bcb635') for item in assignments):
+        az(cli, 'role', 'assignment', 'create', '--assignee-object-id', identity['principalId'],
+           '--assignee-principal-type', 'ServicePrincipal', '--role', 'Owner', '--scope', scope)
     for name, value in {
         'AZURE_BOOTSTRAP_CLIENT_ID': identity['clientId'], 'AZURE_BOOTSTRAP_PRINCIPAL_ID': identity['principalId'],
         'AZURE_TENANT_ID': identity['tenantId'], 'AZURE_SUBSCRIPTION_ID': identity['subscriptionId'],
+        'AZURE_OIDC_SUBJECT_PREFIX': subject_prefix,
     }.items():
         command(gh, 'variable', 'set', name, '--repo', repo, '--body', value)
     access = access_file.read_text(encoding='utf-8')
@@ -114,6 +121,7 @@ def main():
     result = {**config, 'state': 'scheduled-preflight-requested', 'paidServicesStarted': False,
               'workflowUrl': 'https://github.com/' + repo + '/actions/workflows/azure-activation.yml',
               'bootstrapScope': scope, 'bootstrapRole': 'Owner', 'computerRequired': False}
+    result['oidcSubjectPrefix'] = subject_prefix
     save(ROOT / '.azure/cloudshop-ha/schedule.json', result)
     print(json.dumps(result, indent=2))
 

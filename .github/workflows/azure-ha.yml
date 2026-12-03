@@ -21,6 +21,7 @@ jobs:
     timeout-minutes: 45
     env:
       RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      AZURE_OIDC_SUBJECT_PREFIX: ${{ vars.AZURE_OIDC_SUBJECT_PREFIX }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6

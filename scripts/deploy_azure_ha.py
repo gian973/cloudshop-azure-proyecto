@@ -81,6 +81,7 @@ def main():
         'databaseAdminPassword': access['databaseAdminPassword'],
         'databaseAppPassword': access['databaseAppPassword'], 'adminPassword': access['adminPassword'],
         'expiresAt': expiry, 'budgetUsd': args.budget_usd, 'githubRepository': args.github_repository,
+        'githubSubjectPrefix': os.environ.get('AZURE_OIDC_SUBJECT_PREFIX', 'repo:' + args.github_repository),
     }
     provisioner = os.environ.get('AZURE_BOOTSTRAP_PRINCIPAL_ID', '')
     if not provisioner and not args.plan_only:
