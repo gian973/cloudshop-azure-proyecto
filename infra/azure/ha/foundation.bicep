@@ -29,7 +29,13 @@ resource network 'Microsoft.Network/virtualNetworks@2023-11-01' = {
   properties: {
     addressSpace: { addressPrefixes: ['10.80.0.0/16'] }
     subnets: [
-      { name: 'containers', properties: { addressPrefix: '10.80.0.0/23' } }
+      {
+        name: 'containers'
+        properties: {
+          addressPrefix: '10.80.0.0/23'
+          delegations: [{ name: 'containers', properties: { serviceName: 'Microsoft.App/environments' } }]
+        }
+      }
       {
         name: 'mysql'
         properties: {
@@ -131,7 +137,6 @@ resource vault 'Microsoft.KeyVault/vaults@2023-07-01' = {
     enableRbacAuthorization: true
     enableSoftDelete: true
     softDeleteRetentionInDays: 7
-    enablePurgeProtection: false
     publicNetworkAccess: 'Enabled'
   }
 }
@@ -196,6 +201,7 @@ resource containerEnvironment 'Microsoft.App/managedEnvironments@2024-03-01' = {
   tags: tags
   properties: {
     zoneRedundant: true
+    workloadProfiles: [{ name: 'Consumption', workloadProfileType: 'Consumption' }]
     vnetConfiguration: { infrastructureSubnetId: '${network.id}/subnets/containers', internal: false }
     appLogsConfiguration: {
       destination: 'log-analytics'

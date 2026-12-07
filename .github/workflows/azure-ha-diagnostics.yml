@@ -1,0 +1,42 @@
+name: Diagnosticar disponibilidad regional Azure HA
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  diagnose:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_BOOTSTRAP_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Consultar recursos y errores sin modificar Azure
+        shell: bash
+        run: |
+          mkdir -p target/azure-ha-diagnostics
+          az resource list -g rg-cloudshop-ha --query '[].{name:name,type:type,location:location}' -o json | tee target/azure-ha-diagnostics/resources.json
+          az deployment operation group list -g rg-cloudshop-ha -n foundation --query "[?properties.provisioningState=='Failed'].{resource:properties.targetResource.resourceName,error:properties.statusMessage}" -o json | tee target/azure-ha-diagnostics/errors.json
+          az keyvault show -g rg-cloudshop-ha -n cshop-yla5hqkdm3ey6 --query '{name:name,location:location,purgeProtection:properties.enablePurgeProtection,retentionDays:properties.softDeleteRetentionInDays}' -o json || true
+          az network vnet show -g rg-cloudshop-ha -n cloudshop-ha-vnet --query 'subnets[].{name:name,delegations:delegations[].serviceName}' -o json
+          az resource show -g rg-cloudshop-ha -n cloudshop-ha-expiry --resource-type Microsoft.Logic/workflows --query '{name:name,state:properties.state,provisioningState:properties.provisioningState}' -o json
+      - name: Consultar capacidades MySQL en regiones candidatas
+        shell: bash
+        run: |
+          for region in canadacentral eastus eastus2 centralus; do
+            echo "Consultando capacidades MySQL: $region"
+            az mysql flexible-server list-skus --location "$region" -o json > "target/azure-ha-diagnostics/mysql-$region.json" || true
+          done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: azure-ha-diagnostics
+          path: target/azure-ha-diagnostics/
+          retention-days: 7
