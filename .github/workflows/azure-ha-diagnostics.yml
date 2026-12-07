@@ -37,6 +37,29 @@ jobs:
             az mysql flexible-server list-skus --location "$region" -o json > "target/azure-ha-diagnostics/mysql-$region.json" || true
             az rest --method get --url "https://management.azure.com/subscriptions/$SUBSCRIPTION_ID/providers/Microsoft.DBforMySQL/locations/$region/capabilities?api-version=2023-12-30" -o json > "target/azure-ha-diagnostics/capabilities-$region.json" || true
           done
+      - name: Consultar politica regional y validar sin crear recursos
+        shell: bash
+        env:
+          SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+        run: |
+          az policy assignment list --scope "/subscriptions/$SUBSCRIPTION_ID" --disable-scope-strict-match --query '[].{name:name,displayName:displayName,parameters:parameters}' -o json > target/azure-ha-diagnostics/region-policies.json || true
+          python3 - <<'PY'
+          import json, pathlib
+          template = {'$schema':'https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#', 'contentVersion':'1.0.0.0',
+                      'parameters': {'location': {'type':'string'}},
+                      'resources': [{'type':'Microsoft.Network/virtualNetworks', 'apiVersion':'2023-11-01',
+                                     'name':'cloudshop-ha-regioncheck', 'location':"[parameters('location')]",
+                                     'properties': {'addressSpace': {'addressPrefixes':['10.90.0.0/16']}}}]}
+          pathlib.Path('target/regioncheck.json').write_text(json.dumps(template))
+          PY
+          for region in westus2 australiaeast spaincentral; do
+            echo "Validando permiso regional sin crear recursos: $region"
+            if az deployment group validate -g rg-cloudshop-ha -n regioncheck --template-file target/regioncheck.json --parameters location="$region" -o json > "target/azure-ha-diagnostics/policy-$region.json" 2> "target/azure-ha-diagnostics/policy-$region-error.txt"; then
+              echo "$region: PERMITIDA"
+            else
+              echo "$region: RECHAZADA; consultar artifact"
+            fi
+          done
       - uses: actions/upload-artifact@v7
         if: always()
         with:
