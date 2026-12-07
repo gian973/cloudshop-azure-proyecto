@@ -49,6 +49,13 @@ def account(opener, base, email):
     assert status == 200 and "/catalog" in url, (status, url)
 
 
+def assert_paid(opener, base, order_id):
+    status, _, body = request(opener, base, "/api/orders/" + order_id)
+    assert status == 200, status
+    order = json.loads(body)
+    assert str(order["id"]) == order_id and order["status"] == "PAID", (order["id"], order["status"])
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--base-url", required=True)
@@ -92,12 +99,14 @@ def main():
 
     csrf = field(order_html, "_csrf")
     payment_values = {"_csrf": csrf}
-    paid_status, _, paid_html = request(buyer, base,
+    paid_status, _, _ = request(buyer, base,
         "/orders/" + order_id + "/demo-payment", payment_values)
-    assert paid_status == 200 and "PAID" in paid_html
-    repeat_status, _, repeat_html = request(buyer, base,
+    assert paid_status == 200, paid_status
+    assert_paid(buyer, base, order_id)
+    repeat_status, _, _ = request(buyer, base,
         "/orders/" + order_id + "/demo-payment", payment_values)
-    assert repeat_status == 200 and "PAID" in repeat_html
+    assert repeat_status == 200, repeat_status
+    assert_paid(buyer, base, order_id)
 
     result = {"registration_login": 200, "cart_checkout": status,
               "duplicate_checkout": duplicate_status, "other_user_order": 403,
@@ -123,8 +132,9 @@ def main():
             if time.monotonic() >= deadline:
                 raise AssertionError("La aplicación no recuperó salud tras reiniciar")
             time.sleep(2)
-        status, _, html = request(buyer, base, "/orders/" + order_id)
-        assert status == 200 and "PAID" in html
+        status, url, _ = request(buyer, base, "/orders/" + order_id)
+        assert status == 200 and url.rstrip("/").endswith("/orders/" + order_id), (status, url)
+        assert_paid(buyer, base, order_id)
         result["session_after_restart"] = status
         result["restart_recovery_seconds"] = round(time.monotonic() - start, 1)
     print(json.dumps(result, ensure_ascii=False, indent=2))
