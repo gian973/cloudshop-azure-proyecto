@@ -29,10 +29,13 @@ jobs:
           az resource show -g rg-cloudshop-ha -n cloudshop-ha-expiry --resource-type Microsoft.Logic/workflows --query '{name:name,state:properties.state,provisioningState:properties.provisioningState}' -o json
       - name: Consultar capacidades MySQL en regiones candidatas
         shell: bash
+        env:
+          SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
         run: |
-          for region in canadacentral eastus eastus2 centralus; do
+          for region in canadacentral eastus eastus2 centralus westus2 westus3 brazilsouth northeurope westeurope australiasoutheast australiaeast spaincentral; do
             echo "Consultando capacidades MySQL: $region"
             az mysql flexible-server list-skus --location "$region" -o json > "target/azure-ha-diagnostics/mysql-$region.json" || true
+            az rest --method get --url "https://management.azure.com/subscriptions/$SUBSCRIPTION_ID/providers/Microsoft.DBforMySQL/locations/$region/capabilities?api-version=2023-12-30" -o json > "target/azure-ha-diagnostics/capabilities-$region.json" || true
           done
       - uses: actions/upload-artifact@v7
         if: always()
