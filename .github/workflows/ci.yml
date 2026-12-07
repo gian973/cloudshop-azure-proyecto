@@ -53,6 +53,9 @@ jobs:
         run: |
           docker compose up -d --build --wait
           python3 scripts/smoke.py --base-url http://localhost:8080 --restart
+      - name: Diagnosticar fallo de MySQL o de la compra
+        if: failure() && steps.mysql_smoke.outcome == 'failure'
+        run: docker compose logs --no-color --tail 150
       - name: Apagar entorno de prueba
         if: always() && (steps.mysql_smoke.outcome == 'success' || steps.mysql_smoke.outcome == 'failure')
         run: docker compose down --volumes
