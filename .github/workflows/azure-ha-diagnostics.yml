@@ -60,6 +60,10 @@ jobs:
               echo "$region: RECHAZADA; consultar artifact"
             fi
           done
+      - name: Buscar coincidencias en el resto de regiones sin desplegar
+        env:
+          SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+        run: python3 scripts/diagnose_azure_regions.py
       - uses: actions/upload-artifact@v7
         if: always()
         with:
