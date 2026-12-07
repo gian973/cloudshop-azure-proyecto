@@ -16,7 +16,8 @@ def foundation(expired=False):
     expiry = datetime.now(timezone.utc) + timedelta(hours=-1 if expired else 1)
     values = dict(expires=expiry.isoformat(), environmentId='env', identityId='identity',
                   vaultUri='https://example.vault.azure.net/', registryServer='example.azurecr.io',
-                  databaseHost='example.mysql.database.azure.com', subscriptionId='subscription')
+                  databaseHost='example.mysql.database.azure.com', subscriptionId='subscription',
+                  deploymentLocation='westus2', resourcePrefix='cloudshop-ha-w2')
     return {'properties': {'outputs': {k: {'value': v} for k, v in values.items()}}}
 
 
@@ -91,6 +92,10 @@ class AzureDeploymentSafetyTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'No se modifica la aplicación'):
                 rollout_azure_ha.rollout('az', 'rg-cloudshop-ha', 'cloudshop-ha', 'abc123')
             self.assertFalse(any('rollout-service' in call.args for call in azure.call_args_list))
+            migration_args = azure.call_args_list[2].args
+            self.assertIn('location=westus2', migration_args)
+            self.assertIn('prefix=cloudshop-ha-w2', migration_args)
+            self.assertIn('/cloudshop-ha-w2-migrate/start?', azure.call_args_list[3].args[-1])
 
 
 if __name__ == '__main__':

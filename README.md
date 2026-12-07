@@ -322,6 +322,14 @@ en el despliegue. El script no cambia automáticamente a otro tamaño, región o
 
 ### Activación programada del lunes 7 de diciembre
 
+La activación usa **West US 2** y el prefijo `cloudshop-ha-w2` desde el
+7/12/2026: Azure rechazó MySQL en Canada Central y la consulta de capacidades
+confirmó el tamaño Standard_D2ads_v5 y ZoneRedundant en West US 2. Los recursos
+parciales de Canadá conservan su retirada de las 20:30 dentro de `rg-cloudshop-ha`.
+El grupo conserva su ubicación administrativa; los contenedores y la base usan
+la región publicada por el despliegue `foundation`. La estimación sigue siendo
+una reserva de planificación, no una tarifa regional ni una factura confirmada.
+
 El usuario autorizó programar la activación para su exposición de las 18:30
 del **lunes 7 de diciembre de 2026**, hora de Perú. La configuración en
 `infra/azure/ha/activation.json` fija estos límites:

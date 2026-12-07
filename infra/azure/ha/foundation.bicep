@@ -18,7 +18,7 @@ param provisionerObjectId string = ''
 @maxValue(20)
 param budgetUsd int = 20
 
-var suffix = uniqueString(resourceGroup().id)
+var suffix = uniqueString(resourceGroup().id, prefix, location)
 var tags = { project: 'cloudshop', purpose: 'academic-ha-demo', expiresAt: expiresAt }
 var contributor = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'b24988ac-6180-42a0-ab88-20f7382dd24c')
 
@@ -273,3 +273,5 @@ output expires string = expiresAt
 output deployClientId string = deployIdentity.properties.clientId
 output tenantId string = tenant().tenantId
 output subscriptionId string = subscription().subscriptionId
+output deploymentLocation string = location
+output resourcePrefix string = prefix

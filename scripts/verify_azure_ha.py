@@ -11,6 +11,7 @@ from deploy_azure_ha import ROOT, az, az_path, save
 def verify(cli, group, prefix):
     data = az(cli, 'deployment', 'group', 'show', '--resource-group', group, '--name', 'foundation')
     values = {k: v['value'] for k, v in data['properties']['outputs'].items()}
+    prefix = values.get('resourcePrefix', prefix)
     base = f'https://management.azure.com/subscriptions/{values["subscriptionId"]}/resourceGroups/{group}'
 
     def get(path, version='2024-03-01'):

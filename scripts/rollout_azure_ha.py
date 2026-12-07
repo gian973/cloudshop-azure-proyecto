@@ -11,6 +11,7 @@ from deploy_azure_ha import ROOT, az, az_path, save
 def rollout(cli, group, prefix, image_tag):
     deployment = az(cli, 'deployment', 'group', 'show', '--resource-group', group, '--name', 'foundation')
     values = {k: v['value'] for k, v in deployment['properties']['outputs'].items()}
+    prefix = values.get('resourcePrefix', prefix)
     expiry = datetime.fromisoformat(values['expires'].replace('Z', '+00:00'))
     if expiry <= datetime.now(timezone.utc):
         raise RuntimeError('La ventana de demostración venció. No se reactiva automáticamente.')
@@ -18,7 +19,7 @@ def rollout(cli, group, prefix, image_tag):
     if metadata.get('tags', {}).get('purpose') != 'academic-ha-demo':
         raise RuntimeError('Grupo no autorizado para este despliegue.')
     parameters = {
-        'prefix': prefix, 'location': metadata['location'], 'expiresAt': values['expires'],
+        'prefix': prefix, 'location': values.get('deploymentLocation', metadata['location']), 'expiresAt': values['expires'],
         'environmentId': values['environmentId'], 'identityId': values['identityId'],
         'vaultUri': values['vaultUri'], 'registryServer': values['registryServer'],
         'databaseHost': values['databaseHost'], 'imageTag': image_tag,

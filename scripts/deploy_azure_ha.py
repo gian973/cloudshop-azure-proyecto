@@ -72,7 +72,8 @@ def main():
     cli = az_path(args.az)
     state_dir = ROOT / '.azure/cloudshop-ha'
     access_path = state_dir / 'access.json'
-    if not args.plan_only and az(cli, 'group', 'exists', '--name', args.resource_group):
+    group_exists = not args.plan_only and az(cli, 'group', 'exists', '--name', args.resource_group)
+    if group_exists:
         group = az(cli, 'group', 'show', '--name', args.resource_group)
         if group.get('tags', {}).get('purpose') != 'academic-ha-demo':
             raise RuntimeError('El grupo existente no pertenece a esta demostración. No se modifica.')
@@ -119,8 +120,9 @@ def main():
     print(json.dumps(summary, indent=2))
     if args.plan_only:
         return
-    az(cli, 'group', 'create', '--name', args.resource_group, '--location', args.location,
-       '--tags', 'project=cloudshop', 'purpose=academic-ha-demo', f'expiresAt={expiry}')
+    if not group_exists:
+        az(cli, 'group', 'create', '--name', args.resource_group, '--location', args.location,
+           '--tags', 'project=cloudshop', 'purpose=academic-ha-demo', f'expiresAt={expiry}')
     print('Validando la plantilla con Azure...', flush=True)
     az(cli, 'deployment', 'group', 'validate', '--resource-group', args.resource_group,
        '--template-file', template, '--parameters', '@' + str(parameter_file))
