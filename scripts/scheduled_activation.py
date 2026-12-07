@@ -14,7 +14,7 @@ def allowed(config, mode, now):
     start = datetime.fromisoformat(config['startUtc'].replace('Z', '+00:00'))
     latest = datetime.fromisoformat(config['latestStartUtc'].replace('Z', '+00:00'))
     end = datetime.fromisoformat(config['expiresAt'].replace('Z', '+00:00'))
-    if not start < latest < end or (end - start).total_seconds() > 8 * 3600:
+    if not start < latest < end or (end - start).total_seconds() > 10 * 3600:
         raise RuntimeError('Ventana de activación inválida.')
     return now < end if mode == 'validate' else start <= now <= latest
 

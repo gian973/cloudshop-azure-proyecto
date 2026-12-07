@@ -279,7 +279,7 @@ Consulta los [precios oficiales MySQL](https://azure.microsoft.com/pricing/detai
 y [Container Apps](https://azure.microsoft.com/pricing/details/container-apps/)
 antes de activar.
 
-El script permite ventanas de 1 a 8 horas y rechaza estimaciones superiores al
+El script permite ventanas de 1 a 10 horas y rechaza estimaciones superiores al
 presupuesto indicado, hasta US$20. Un presupuesto de Azure **no detiene el gasto**;
 Microsoft explica su [funcionamiento](https://learn.microsoft.com/azure/cost-management-billing/costs/tutorial-acm-create-budgets).
 La retirada se implementa mediante una Logic App alojada en Azure: cada 5 minutos
@@ -328,13 +328,13 @@ del **lunes 7 de diciembre de 2026**, hora de Perú. La configuración en
 
 | Evento | Hora de Perú | UTC |
 |---|---|---|
-| Inicio solicitado | 7 diciembre, 14:30 | 7 diciembre, 19:30 |
-| Segundo intento de programación | 7 diciembre, 14:45 | 7 diciembre, 19:45 |
+| Inicio solicitado | 7 diciembre, 11:00 | 7 diciembre, 16:00 |
+| Segundo intento de programación | 7 diciembre, 11:15 | 7 diciembre, 16:15 |
 | Último inicio admitido | 7 diciembre, 16:00 | 7 diciembre, 21:00 |
 | Exposición | 7 diciembre, 18:30 | 7 diciembre, 23:30 |
 | Retirada automática | 7 diciembre, 20:30 | 8 diciembre, 01:30 |
 
-La ventana de seis horas tiene un estimado conservador de **US$5,80**, dentro del
+La ventana de nueve horas y media tiene un estimado conservador de **US$8,60**, dentro del
 presupuesto de US$20. La retirada elimina los datos del laboratorio temporal; la
 tienda gratuita conserva su aplicación y su base separadas.
 

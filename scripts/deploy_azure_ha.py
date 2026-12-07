@@ -54,8 +54,8 @@ def main():
     parser.add_argument('--prefix', default='cloudshop-ha')
     parser.add_argument('--location', default='canadacentral')
     parser.add_argument('--github-repository', default='gian973/cloudshop-azure-proyecto')
-    parser.add_argument('--hours', type=int, default=4, choices=range(1, 9))
-    parser.add_argument('--expires-at', help='Fecha UTC fija; no permite ampliar la ventana más de 8 horas.')
+    parser.add_argument('--hours', type=int, default=4, choices=range(1, 11))
+    parser.add_argument('--expires-at', help='Fecha UTC fija; no permite ampliar la ventana más de 10 horas.')
     parser.add_argument('--budget-usd', type=int, default=20, choices=range(1, 21))
     parser.add_argument('--plan-only', action='store_true')
     args = parser.parse_args()
@@ -64,8 +64,8 @@ def main():
     now = datetime.now(timezone.utc)
     end = (datetime.fromisoformat(args.expires_at.replace('Z', '+00:00')) if args.expires_at
            else now + timedelta(hours=args.hours))
-    if end.tzinfo is None or not 0 < (end - now).total_seconds() <= 8 * 3600:
-        raise RuntimeError('La fecha de retirada debe estar entre ahora y ocho horas después.')
+    if end.tzinfo is None or not 0 < (end - now).total_seconds() <= 10 * 3600:
+        raise RuntimeError('La fecha de retirada debe estar entre ahora y diez horas después.')
     estimate = round((end - now).total_seconds() / 3600 * .80 + 1, 2)
     if estimate > args.budget_usd:
         raise RuntimeError('La estimación conservadora supera el presupuesto. Reduce --hours.')

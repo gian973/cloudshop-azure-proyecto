@@ -1,8 +1,8 @@
 name: Activación programada Azure - 7 diciembre 2026
 on:
   schedule:
-    # UTC: 14:30 Lima. Second invocation retries if the first was dropped/failed.
-    - cron: '30,45 19 7 12 *'
+    # UTC: 11:00 Lima. Second invocation retries if the first was dropped/failed.
+    - cron: '0,15 16 7 12 *'
   workflow_dispatch:
     inputs:
       mode:
@@ -108,7 +108,7 @@ jobs:
           python3 - <<'PY'
           import json, os, pathlib
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as out:
-              out.write('Ventana autorizada: lunes 7/12/2026, 14:30–20:30 (Perú).\n\n')
+              out.write('Ventana autorizada: lunes 7/12/2026, 11:00–20:30 (Perú).\n\n')
               out.write('Modo de esta ejecución: ' + os.environ['MODE'] + '\n\n')
               path = pathlib.Path('target/azure-ha-deployment-report.json')
               if path.exists():

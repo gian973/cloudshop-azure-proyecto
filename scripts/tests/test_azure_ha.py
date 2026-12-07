@@ -1,5 +1,6 @@
 """Deployment safety tests: no Azure calls and no credentials required."""
 from datetime import datetime, timedelta, timezone
+import json
 import sys
 from pathlib import Path
 import unittest
@@ -27,17 +28,16 @@ class AzureDeploymentSafetyTests(unittest.TestCase):
         access['databaseAdminPassword'] = 'Valid-OnlyForTests-123!'
         deploy_azure_ha.validate_access(access)
 
-    config = {'startUtc': '2026-12-07T19:30:00Z', 'latestStartUtc': '2026-12-07T21:00:00Z',
-              'expiresAt': '2026-12-08T01:30:00Z'}
+    config = json.loads((deploy_azure_ha.ROOT / 'infra/azure/ha/activation.json').read_text(encoding='utf-8'))
 
     def test_scheduled_activation_does_not_start_early(self):
-        now = datetime(2026, 12, 7, 19, 29, tzinfo=timezone.utc)
+        now = datetime(2026, 12, 7, 15, 59, tzinfo=timezone.utc)
         self.assertFalse(scheduled_activation.allowed(self.config, 'activate', now))
         self.assertTrue(scheduled_activation.allowed(self.config, 'validate', now))
 
-    def test_scheduled_activation_opens_at_1430_peru(self):
+    def test_scheduled_activation_opens_at_1100_peru(self):
         self.assertTrue(scheduled_activation.allowed(self.config, 'activate',
-                        datetime(2026, 12, 7, 19, 30, tzinfo=timezone.utc)))
+                        datetime(2026, 12, 7, 16, 0, tzinfo=timezone.utc)))
 
     def test_delayed_activation_cannot_start_near_the_presentation(self):
         self.assertFalse(scheduled_activation.allowed(self.config, 'activate',
@@ -45,12 +45,26 @@ class AzureDeploymentSafetyTests(unittest.TestCase):
 
     def test_annual_cron_cannot_activate_next_year(self):
         self.assertFalse(scheduled_activation.allowed(self.config, 'activate',
-                         datetime(2027, 12, 7, 19, 30, tzinfo=timezone.utc)))
+                         datetime(2027, 12, 7, 16, 0, tzinfo=timezone.utc)))
 
     def test_invalid_long_window_is_rejected(self):
-        config = {**self.config, 'expiresAt': '2026-12-09T01:30:00Z'}
+        config = {**self.config, 'expiresAt': '2026-12-08T02:00:01Z'}
         with self.assertRaisesRegex(RuntimeError, 'inválida'):
             scheduled_activation.allowed(config, 'activate', datetime.now(timezone.utc))
+
+    def test_configured_cost_matches_window_and_budget(self):
+        start = datetime.fromisoformat(self.config['startUtc'])
+        end = datetime.fromisoformat(self.config['expiresAt'])
+        estimate = round((end - start).total_seconds() / 3600 * .80 + 1, 2)
+        self.assertEqual(estimate, self.config['conservativeWindowEstimateUsd'])
+        self.assertLessEqual(estimate, self.config['budgetUsd'])
+
+    def test_deployment_rejects_more_than_ten_hours_before_azure_calls(self):
+        expiry = (datetime.now(timezone.utc) + timedelta(hours=11)).isoformat()
+        with patch.object(sys, 'argv', ['deploy', '--expires-at', expiry]), patch.object(deploy_azure_ha, 'az') as azure:
+            with self.assertRaisesRegex(RuntimeError, 'diez horas'):
+                deploy_azure_ha.main()
+            azure.assert_not_called()
 
     def test_free_demo_cannot_be_targeted(self):
         with patch.object(sys, 'argv', ['deploy', '--resource-group', 'rg-cloudshop-demo']), patch.object(deploy_azure_ha, 'az') as azure:
