@@ -1,6 +1,7 @@
 """Prueba HTTP de la compra contra Docker Compose y MySQL."""
 
 import argparse
+import http.client
 import http.cookiejar
 import json
 from pathlib import Path
@@ -54,6 +55,20 @@ def assert_paid(opener, base, order_id):
     assert status == 200, status
     order = json.loads(body)
     assert str(order["id"]) == order_id and order["status"] == "PAID", (order["id"], order["status"])
+
+
+def wait_for_readiness(opener, base, timeout=120):
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            health, _, _ = request(opener, base, "/actuator/health/readiness")
+            if health == 200:
+                return
+        except (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException):
+            pass
+        if time.monotonic() >= deadline:
+            raise AssertionError("La aplicación no recuperó salud tras reiniciar")
+        time.sleep(2)
 
 
 def main():
@@ -121,17 +136,7 @@ def main():
     if args.restart:
         start = time.monotonic()
         subprocess.run(["docker", "compose", "restart", "app"], check=True)
-        deadline = time.monotonic() + 120
-        while True:
-            try:
-                health, _, _ = request(buyer, base, "/actuator/health/readiness")
-                if health == 200:
-                    break
-            except (urllib.error.URLError, TimeoutError):
-                pass
-            if time.monotonic() >= deadline:
-                raise AssertionError("La aplicación no recuperó salud tras reiniciar")
-            time.sleep(2)
+        wait_for_readiness(buyer, base)
         status, url, _ = request(buyer, base, "/orders/" + order_id)
         assert status == 200 and url.rstrip("/").endswith("/orders/" + order_id), (status, url)
         assert_paid(buyer, base, order_id)
