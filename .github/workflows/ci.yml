@@ -48,10 +48,11 @@ jobs:
           echo "MYSQL_ROOT_PASSWORD=$ROOT_PASSWORD" >> "$GITHUB_ENV"
           echo "DB_PASSWORD=$APP_PASSWORD" >> "$GITHUB_ENV"
       - name: Ejecutar compra contra MySQL
+        id: mysql_smoke
         shell: bash
         run: |
           docker compose up -d --build --wait
           python3 scripts/smoke.py --base-url http://localhost:8080 --restart
       - name: Apagar entorno de prueba
-        if: always()
+        if: always() && (steps.mysql_smoke.outcome == 'success' || steps.mysql_smoke.outcome == 'failure')
         run: docker compose down --volumes

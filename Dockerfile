@@ -13,7 +13,8 @@ COPY --from=storefront /src/main/resources/static/shop ./src/main/resources/stat
 RUN mvn -B -DskipTests package
 
 FROM eclipse-temurin:21-jre-alpine
-RUN addgroup -S cloudshop && adduser -S -G cloudshop cloudshop
+RUN apk upgrade --no-cache \
+    && addgroup -S cloudshop && adduser -S -G cloudshop cloudshop
 WORKDIR /app
 COPY --from=build --chown=cloudshop:cloudshop /workspace/target/Ecommerce_Shop-0.0.1-SNAPSHOT.jar app.jar
 USER cloudshop
